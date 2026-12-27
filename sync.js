@@ -6,7 +6,7 @@
   const read = (k, d) => { try { const v = localStorage.getItem('money.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const write = (k, v) => { try { v === null ? localStorage.removeItem('money.' + k) : localStorage.setItem('money.' + k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } };
 
-  const S = { cfg: read('cfg', null), data: read('data', null), queue: read('queue', []), at: read('at', null), hide: read('hide', false), info: read('info', {}), demo: false, busy: false, error: null, onChange() {} };
+  const S = { cfg: read('cfg', null), data: read('data', null), queue: read('queue', []), at: read('at', null), hide: true, info: read('info', {}), demo: false, busy: false, error: null, onChange() {} };
 
   function apply(data, ops) {
     ops.forEach(o => {
@@ -71,7 +71,6 @@
     return (await call('scan', { image, mime, today })).draft;
   };
   S.setKey = async function (key) { if (S.demo) throw new Error('Connect your sheet first. Sample data has nowhere to keep a key.'); await call('set_key', { key }); S.info.gemini = true; write('info', S.info); };
-  S.toggleHide = function () { S.hide = !S.hide; write('hide', S.hide); };
   /* The shape the money math expects */
   S.state = function () {
     const s = {}; TABS.forEach(t => { s[t] = S.data[t] || []; });
