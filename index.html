@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A3238">
+<meta name="apple-mobile-web-app-title" content="Money">
+<title>Money</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="main"></main>
+<nav id="nav" aria-label="Screens" hidden></nav>
+<div id="scrim" data-do="close" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" tabindex="-1" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="money.js"></script>
+<script src="icons.js"></script>
+<script src="demo.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
