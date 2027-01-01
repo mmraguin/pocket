@@ -458,18 +458,22 @@
   const draft = () => ({ ...F, amount: num(F.amount) || 0 });
   const matches = s => FIXED.includes(F.type) || F.type === 'friend_paid' || !num(F.amount) ? { dupes: [], pairs: [] } : M.findMatches(s, draft());
   const saveLabel = s => F.edit ? 'Save changes' : matches(s).dupes.length ? 'Save anyway' : 'Save';
-  function matchBox(s) {
+  /* Older than a balance you already checked: it goes in the history and the balance stays */
+  function pastNote(s) {
+    const hit = [F.type === 'friend_paid' ? '' : F.account_id, F.type === 'transfer' ? F.to_account_id : ''].filter(Boolean).map(id => [nameOf(s.accounts, id), M.settledBy(s, id, F.date)]).filter(x => x[1]);
+    return hit.length && F.type !== 'adjust' ? `<p class="soft tiny" id="past">${hit.map(([n, d]) => `${esc(n)}'s balance on ${dt(d)} already includes this, so it stays the same.`).join(' ')}</p>` : '';
+  }
+  function matchBox(s) { return matchNote(s) + pastNote(s); }
+  function matchNote(s) {
     const m = matches(s), say = t => `${esc(t.merchant || TYPES[t.type])}, ${fmt(M.c(t.amount))}, ${dt(t.date)}`;
     if (m.dupes.length && !F.edit) return `<p class="note"><b>You may have logged this already.</b><br>${say(m.dupes[0])}</p>`;
     if (m.pairs.length && !F.edit) return `<div class="note"><b>This looks like the other half of a transfer.</b><br>${say(m.pairs[0])}<button type="button" class="btn" style="margin-top:10px" data-do="merge" data-id="${esc(m.pairs[0].id)}">Turn both into one transfer</button></div>`;
     return '';
   }
   function txRowOut(o) { const r = {}; ['id', 'date', 'type', 'amount', 'account_id', 'to_account_id', 'category_id', 'merchant', 'note', 'reference', 'iou_id', 'source', 'income_type'].forEach(k => { r[k] = o[k] === undefined ? '' : o[k]; }); return r; }
-  function dateOk(s, date, ids) {
+  function dateOk(date) {
     if (!/^\d{4}-\d\d-\d\d$/.test(date)) return fail('Pick a date.');
     if (date > today()) return fail('That date is in the future. Log it once it happens.');
-    const a = s.accounts.find(x => ids.includes(x.id) && x.opening_date && x.opening_date > date);
-    if (a) return fail(`${a.name} starts on ${dt(a.opening_date)}. Its opening balance already includes this.`);
     return true;
   }
   function saveLog() {
@@ -479,7 +483,7 @@
     if (t === 'transfer' && (!F.to_account_id || F.to_account_id === F.account_id)) return fail('Pick two different accounts.');
     if (['expense', 'refund', 'friend_paid'].includes(t) && !F.category_id) return fail('Pick a category.');
     if (t === 'income' && !F.income_type) return fail('Pick a type of income.');
-    if (!dateOk(s, F.date, [t === 'friend_paid' ? '' : F.account_id, t === 'transfer' ? F.to_account_id : ''])) return;
+    if (!dateOk(F.date)) return;
     const row = txRowOut({ ...F, amount }), ops = [], st = M.ious(s, today());
     if (t === 'friend_paid' && F.splits.length) { // only your share is your spending
       const x = splitNow(); if (!x.ok) return fail(x.left < 0 ? 'The shares add up to more than the bill.' : 'The shares add up to less than the bill.');
@@ -582,7 +586,6 @@
     if (left > total) return err(`Only ${plain(total)} is still owed.`);
     if (!account) return err('Pick an account.');
     if (!date || date > today()) return err('Pick a date that is not in the future.');
-    const a = s.accounts.find(x => x.id === account); if (a.opening_date > date) return err(`${a.name} starts on ${dt(a.opening_date)}. Its opening balance already includes this.`);
     const ops = [];
     items.forEach(i => { const pay = Math.min(left, i.left); if (pay <= 0) return; left -= pay; ops.push(put('transactions', txRowOut({ id: uid('tx'), date, type: dir === 'in' ? 'repay_in' : 'repay_out', amount: pay / 100, account_id: account, category_id: dir === 'in' ? i.category_id : '', merchant: Sh.p.name, note: i.note, iou_id: i.id, source: 'manual' }))); });
     S.commit(ops); close(); toast('Repayment recorded');
@@ -666,7 +669,7 @@
     },
     iou(f) {
       const s = S.state(), d = new FormData(f), dir = Sh.dir, amount = num(d.get('amount')), who = d.get('person').trim(), acct = d.get('account'), cat = d.get('category') || '', date = d.get('date'), note = d.get('note').trim();
-      if (!(amount > 0)) return fail('Enter an amount above zero.'); if (!who) return fail('Enter a name.'); if (!dateOk(s, date, [acct])) return;
+      if (!(amount > 0)) return fail('Enter an amount above zero.'); if (!who) return fail('Enter a name.'); if (!dateOk(date)) return;
       if (acct && dir === 'owed_to_me' && !cat) return fail('Pick the category you lent from.');
       const id = uid('iou'), tid = acct ? uid('tx') : '', ops = [];
       if (acct) ops.push(put('transactions', txRowOut({ id: tid, date, type: dir === 'i_owe' ? 'borrow' : 'expense', amount, account_id: acct, category_id: cat, merchant: who, note, source: 'manual' })));
@@ -714,7 +717,7 @@
     type(id) { if (id !== 'expense') { F.splits = []; F.mine = ''; } F.type = id; logForm(); }, 'split-add'() { if (F.type === 'friend_paid' && !F.splits.length) F.splits.push({ person: '', amount: '', payer: true }); else F.splits.push({ person: '', amount: '' }); logForm(); const e = sheet.querySelectorAll('[data-k=person]'); if (e.length) e[e.length - 1].focus(); },
     'split-del'(i) { F.splits.splice(+i, 1); if (!F.splits.length) F.mine = ''; logForm(); },
     'split-even'() { F.mine = ''; F.splits.forEach(x => { x.amount = ''; }); logForm(); },
-    merge(id) { const s = S.state(), t = s.transactions.find(x => x.id === id), out = t.type === 'expense'; if (!dateOk(s, F.date, [F.account_id])) return; S.commit([put('transactions', { ...t, type: 'transfer', account_id: out ? t.account_id : F.account_id, to_account_id: out ? F.account_id : t.account_id, category_id: '', income_type: '', date: t.date < F.date ? t.date : F.date, reference: t.reference || F.reference })]); close(); toast('Saved as one transfer'); },
+    merge(id) { const s = S.state(), t = s.transactions.find(x => x.id === id), out = t.type === 'expense'; if (!dateOk(F.date)) return; S.commit([put('transactions', { ...t, type: 'transfer', account_id: out ? t.account_id : F.account_id, to_account_id: out ? F.account_id : t.account_id, category_id: '', income_type: '', date: t.date < F.date ? t.date : F.date, reference: t.reference || F.reference })]); close(); toast('Saved as one transfer'); },
     'tx-del'(_, b) {
       const s = S.state(), st = M.ious(s, today()); if (st.some(i => i.txn_id === F.id && i.paid)) return fail('Someone already repaid part of this. Delete that repayment first.');
       if (!twice(b, F.link.length ? 'Tap again to delete this and its IOUs' : 'Tap again to delete')) return; S.commit([del('transactions', F.id), ...F.link.map(i => del('ious', i.id))]); close(); toast('Deleted');

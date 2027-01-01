@@ -39,7 +39,7 @@
   S.sync = async function () {
     if (S.demo || !S.cfg) return;
     if (S.busy) { again = true; return; }
-    S.busy = true; S.error = null; S.onChange();
+    S.busy = true; S.error = null; S.onChange(); let settled = false;
     try {
       do {
         again = false;
@@ -50,13 +50,15 @@
         }
         const got = await call('load'), fresh = got.data; note(got);
         S.queue.forEach(ops => apply(fresh, ops)); // changes made while loading
-        S.data = fresh; S.at = Date.now(); keep();
+        S.data = fresh; S.at = Date.now();
+        if (!settled) { settled = true; const more = self.Money.settle(S.state()); if (more.length) { apply(S.data, more); S.queue.push(more); } } // rows you typed in the sheet
+        keep();
       } while (again || S.queue.length);
     } catch (e) { S.error = e; keep(); }
     S.busy = false; S.onChange();
   };
   S.commit = function (ops) {
-    apply(S.data, ops); S.queue.push(ops); keep(); S.onChange(); S.sync();
+    apply(S.data, ops); const more = self.Money.settle(S.state()); apply(S.data, more); S.queue.push([...ops, ...more]); keep(); S.onChange(); S.sync();
   };
   S.connect = async function (url, pass) {
     const cfg = { url, pass }, out = await call('load', {}, cfg);

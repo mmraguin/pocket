@@ -439,6 +439,28 @@
     return Object.keys(d).length ? JSON.stringify(d) : '';
   }
 
-  const api = { incomeTypes, guessType, incomeType, paydays, guessCat, readScreen, joinScreens, checkAll, checkDetails, timeline, shares, calc, isMath, group, shareOut, c, addDays, daysBetween, addMonths, monthOf, lastDay, dayIn, effects, balances, ious, people, pot, categories, at, toAssign, payDate, payWindow, cardBill, safeToSpend, goal, autoAssign, findMatches, spending, monthReport, firstMonth, pace, burn, moves };
+  /* A matched check is final for its day. Anything you log later with an earlier date explains that balance; it does not change it.
+     The same goes for an opening balance. Returns the rows to write so the numbers hold. */
+  const madeAt = id => { const m = /^[a-z]+-([0-9a-z]{8})[0-9a-z]{3,5}$/.exec(id || ''), n = m ? parseInt(m[1], 36) : 0; return n > 15e11 && n < 41e11 ? n : 0; };
+  function anchor(state, id) { return state.checks.filter(k => k.account_id === id && k.date && !Number(k.gap) && k.bank_balance !== '' && k.bank_balance !== undefined).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : madeAt(b.id) - madeAt(a.id))[0]; }
+  const inCheck = (t, k) => { const made = madeAt(t.id), before = !made || !madeAt(k.id) || made <= madeAt(k.id) + 2000; return t.source === 'check' ? t.date <= k.date && before : t.date < k.date || t.date === k.date && before; };
+  function settle(state) {
+    const ops = [], on = id => state.transactions.filter(t => t.date).flatMap(t => effects(t).filter(([k]) => k === id).map(([, v]) => ({ t, v })));
+    state.accounts.forEach(a => {
+      const all = on(a.id); let open = c(a.opening_balance);
+      const early = a.opening_date ? all.filter(x => x.t.date < a.opening_date) : [];
+      if (early.length) { open -= early.reduce((s, x) => s + x.v, 0); ops.push({ tab: 'accounts', op: 'put', row: { ...a, opening_balance: open / 100, opening_date: early.map(x => x.t.date).sort()[0] } }); }
+      const k = anchor(state, a.id); if (!k) return;
+      const diff = c(k.bank_balance) - open - all.filter(x => inCheck(x.t, k)).reduce((s, x) => s + x.v, 0); if (!diff) return;
+      const old = state.transactions.filter(t => t.type === 'adjust' && t.account_id === a.id && t.date === k.date && inCheck(t, k)).pop(), v = (old ? c(old.amount) : 0) + diff;
+      if (old && !v) ops.push({ tab: 'transactions', op: 'delete', row: { id: old.id } });
+      else ops.push({ tab: 'transactions', op: 'put', row: { ...(old || { id: 'fix-' + k.id, date: k.date, type: 'adjust', account_id: a.id, to_account_id: '', category_id: '', merchant: 'Balance fix', note: '', reference: '', iou_id: '', source: 'check', income_type: '' }), amount: v / 100, updated: new Date().toISOString() } });
+    });
+    return ops;
+  }
+  /* The date from which an account's balance is already settled, if this entry falls before it */
+  function settledBy(state, id, date) { const a = state.accounts.find(x => x.id === id), k = anchor(state, id); return !a || !date ? '' : k && date < k.date ? k.date : a.opening_date && date < a.opening_date ? a.opening_date : ''; }
+
+  const api = { settle, settledBy, incomeTypes, guessType, incomeType, paydays, guessCat, readScreen, joinScreens, checkAll, checkDetails, timeline, shares, calc, isMath, group, shareOut, c, addDays, daysBetween, addMonths, monthOf, lastDay, dayIn, effects, balances, ious, people, pot, categories, at, toAssign, payDate, payWindow, cardBill, safeToSpend, goal, autoAssign, findMatches, spending, monthReport, firstMonth, pace, burn, moves };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Money = api;
 })(typeof self !== 'undefined' ? self : this);

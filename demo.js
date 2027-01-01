@@ -22,7 +22,7 @@ self.makeDemo = function (today) {
   [M.addMonths(cm, -2), pm, cm].forEach((m, x) => {
     const i = x === 2;
     const on = x => M.dayIn(m, x);
-    d.categories.forEach(k => d.budget.push({ id: id('bud'), month: m, from_category_id: '', to_category_id: k.id, amount: SAVED[k.id] ? SAVED[k.id][x ? 1 : 0] : k.target, source: 'demo' }));
+    d.categories.filter(k => !i || today >= on(12) || k.kind === 'bill').forEach(k => d.budget.push({ id: id('bud'), month: m, from_category_id: '', to_category_id: k.id, amount: SAVED[k.id] ? SAVED[k.id][x ? 1 : 0] : k.target, source: 'demo' }));
     tx(on(12), 'income', 24000, 'maribank', '', 'Payroll', { income_type: 'Salary' }); tx(on(27), 'income', 24000, 'maribank', '', 'Payroll', { income_type: 'Salary' });
     tx(on(5), 'expense', 12000, 'maribank', 'rent', 'Rent'); tx(on(18), 'expense', 2640.35, 'gcash', 'electricity', 'Meralco');
     tx(on(17), 'transfer', 6000, 'maribank', '', 'Top up', { to_account_id: 'gcash' }); tx(on(22), 'expense', 1699, 'gcash', 'internet', 'Converge');
