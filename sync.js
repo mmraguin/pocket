@@ -67,8 +67,12 @@
   S.disconnect = function () { ['cfg', 'data', 'queue', 'at', 'info'].forEach(k => write(k, null)); Object.assign(S, { cfg: null, data: null, queue: [], at: null, error: null, demo: false, info: {} }); };
   S.startDemo = function (today) { S.demo = true; S.queue = []; S.data = self.makeDemo(today); };
   S.scan = async function (image, mime, today) {
-    if (S.demo) { await new Promise(r => setTimeout(r, 700)); return { type: 'expense', amount: 389, date: today, merchant: 'Jollibee', account_id: 'gcash', to_account_id: '', category_id: 'eating-out', reference: '9023 114 556781', unsure: ['category_id'] }; }
+    if (S.demo) { await new Promise(r => setTimeout(r, 700)); return { type: 'expense', amount: 389, date: today, merchant: 'Jollibee', account_id: 'gcash', to_account_id: '', category_id: 'eating-out', income_type: '', reference: '9023 114 556781', unsure: ['category_id'] }; }
     return (await call('scan', { image, mime, today })).draft;
+  };
+  S.check = async function (image, mime, today, list) {
+    if (S.demo) { await new Promise(r => setTimeout(r, 500)); return self.makeDemoScreen(S.state(), today, list); }
+    return (await call('scan', { image, mime, today, mode: 'check' })).draft;
   };
   S.setKey = async function (key) { if (S.demo) throw new Error('Connect your sheet first. Sample data has nowhere to keep a key.'); await call('set_key', { key }); S.info.gemini = true; write('info', S.info); };
   /* The shape the money math expects */

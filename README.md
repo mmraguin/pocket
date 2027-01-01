@@ -61,7 +61,25 @@ The repo holds no money data, passcode or key. Never save your `/exec` address o
 3. On Home, tap Add IOU for anything people already owe you. Leave Cash moved on No.
 4. In Budget, tap a category, then Edit goal. Set the amount and due day. For yearly expenses, tap More, Goals, New goal and make one goal each.
 5. Tap Auto-assign.
-6. Every payday, tap More, then Check balances. Type what each bank shows and the app finds the gaps.
+6. After each payday, on any day, do a balance check. See Checking your balances below.
+
+## Checking your balances
+
+1. Log anything you spent today.
+2. Take one screenshot per bank:
+   - Maribank: Home, plus Transaction History filtered to Interest and Rewards
+   - GCash: Home
+   - UnionBank: Account Details of your savings
+   - UnionBank Credit: Account Details, with the credit limit and available credit showing
+   - BanKo: Transactions
+   - BPI: Accounts, with all your savings accounts showing
+   - BDO: the account page
+3. In the app, open Accounts, tap Check, then Add screenshots. Pick them all at once.
+4. The first time, tap Add for any bank that is not in the app yet.
+5. If a bank does not match, say what the difference is, or add its transaction list.
+6. Tap Save checks.
+
+Your first check only saves the starting point for interest and cashback. In a new month, add last month's Interest and Rewards screen once.
 
 ## When something goes wrong
 
